@@ -8,6 +8,7 @@ from devcycle_python_sdk.api.local_bucketing import LocalBucketing
 from devcycle_python_sdk.api.event_client import EventAPIClient
 from devcycle_python_sdk.exceptions import (
     APIClientError,
+    APIClientBadRequestError,
     APIClientUnauthorizedError,
     NotFoundError,
 )
@@ -122,6 +123,11 @@ class EventQueueManager(threading.Thread):
                     f"DevCycle: Unable to reach the DevCycle Events API service: {str(e)}"
                 )
                 self._stop_running()
+                self._local_bucketing.on_event_payload_failure(payload.payloadId, False)
+            except APIClientBadRequestError as e:
+                logger.error(
+                    f"DevCycle: Events API rejected the event batch, dropping it: {str(e)}"
+                )
                 self._local_bucketing.on_event_payload_failure(payload.payloadId, False)
             except APIClientError as e:
                 logger.warning(

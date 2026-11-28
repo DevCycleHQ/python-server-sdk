@@ -4,6 +4,8 @@ import uuid
 import unittest
 from unittest.mock import MagicMock, patch
 
+import responses
+
 from devcycle_python_sdk import DevCycleLocalOptions
 from devcycle_python_sdk.managers.event_queue_manager import (
     EventQueueManager,
@@ -197,6 +199,32 @@ class EventQueueManagerTest(unittest.TestCase):
         self.test_local_bucketing.flush_event_queue.assert_called_once()
         mock_publish_events.assert_called_once()
         self.test_local_bucketing.on_event_payload_success.assert_called_once()
+
+    @responses.activate
+    def test_flush_events_retries_only_server_errors(self):
+        self.test_local_bucketing.flush_event_queue.return_value = [self.test_payload]
+        manager = EventQueueManager(
+            self.sdk_key,
+            self.client_uuid,
+            self.test_options_no_thread,
+            self.test_local_bucketing,
+        )
+
+        for status, retryable in [(400, False), (413, False), (500, True)]:
+            with self.subTest(status=status):
+                responses.reset()
+                responses.add(
+                    responses.POST,
+                    manager._event_api_client.batch_url,
+                    status=status,
+                )
+                self.test_local_bucketing.on_event_payload_failure.reset_mock()
+
+                manager._flush_events()
+
+                self.test_local_bucketing.on_event_payload_failure.assert_called_once_with(
+                    "123", retryable
+                )
 
     def test_queue_event_bad_data(self):
         manager = EventQueueManager(

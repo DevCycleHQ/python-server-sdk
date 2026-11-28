@@ -10,6 +10,10 @@ class APIClientError(Exception):
         return f"APIClientError: {self.message}"
 
 
+class APIClientBadRequestError(APIClientError):
+    """The request was rejected with a 4xx status and must not be retried"""
+
+
 class APIClientUnauthorizedError(Exception):
     def __init__(self, message: str):
         self.message = message
