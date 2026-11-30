@@ -9,7 +9,6 @@ from devcycle_python_sdk.api.backoff import exponential_backoff
 from devcycle_python_sdk.options import DevCycleLocalOptions
 from devcycle_python_sdk.exceptions import (
     APIClientError,
-    APIClientBadRequestError,
     NotFoundError,
     APIClientUnauthorizedError,
 )
@@ -63,9 +62,10 @@ class EventAPIClient:
                     # Not a retryable error - bad URL
                     raise NotFoundError(self.batch_url)
                 elif 400 <= res.status_code < 500:
-                    # Not a retryable error
-                    raise APIClientBadRequestError(
-                        f"Bad request: HTTP {res.status_code} - {res.text}"
+                    # Let the event queue decide whether to retry on the next flush.
+                    raise APIClientError(
+                        f"Bad request: HTTP {res.status_code} - {res.text}",
+                        status_code=res.status_code,
                     )
                 elif res.status_code >= 500:
                     # Retryable error

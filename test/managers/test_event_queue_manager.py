@@ -201,7 +201,7 @@ class EventQueueManagerTest(unittest.TestCase):
         self.test_local_bucketing.on_event_payload_success.assert_called_once()
 
     @responses.activate
-    def test_flush_events_retries_only_server_errors(self):
+    def test_flush_events_retries_based_on_http_status(self):
         self.test_local_bucketing.flush_event_queue.return_value = [self.test_payload]
         manager = EventQueueManager(
             self.sdk_key,
@@ -210,7 +210,14 @@ class EventQueueManagerTest(unittest.TestCase):
             self.test_local_bucketing,
         )
 
-        for status, retryable in [(400, False), (413, False), (500, True)]:
+        for status, retryable in [
+            (400, False),
+            (408, True),
+            (413, False),
+            (422, True),
+            (429, True),
+            (500, True),
+        ]:
             with self.subTest(status=status):
                 responses.reset()
                 responses.add(
