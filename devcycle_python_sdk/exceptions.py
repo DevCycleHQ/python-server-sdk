@@ -2,9 +2,16 @@ from typing import Optional
 
 
 class APIClientError(Exception):
-    def __init__(self, message: str, cause: Optional[Exception] = None):
+    def __init__(
+        self,
+        message: str,
+        cause: Optional[Exception] = None,
+        *,
+        status_code: Optional[int] = None,
+    ):
         self.message = message
         self.__cause__ = cause
+        self.status_code = status_code
 
     def __str__(self):
         return f"APIClientError: {self.message}"

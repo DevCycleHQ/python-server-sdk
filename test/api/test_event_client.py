@@ -84,6 +84,18 @@ class EventAPIClientTest(unittest.TestCase):
         client.publish_events(self.test_batch)
         self.assertEqual(responses.calls[0].request.req_kwargs["timeout"], 0.25)
 
+    @responses.activate
+    def test_publish_events_preserves_bad_request_status(self):
+        responses.add(
+            responses.POST, self.test_batch_url, status=HTTPStatus.BAD_REQUEST
+        )
+
+        with self.assertRaises(APIClientError) as error:
+            self.test_client.publish_events(self.test_batch)
+
+        self.assertIs(type(error.exception), APIClientError)
+        self.assertEqual(error.exception.status_code, HTTPStatus.BAD_REQUEST)
+
     @responses.activate(registry=OrderedRegistry)
     def test_publish_events_retries_exceeded(self):
         for i in range(2):

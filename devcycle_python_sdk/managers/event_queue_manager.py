@@ -127,7 +127,11 @@ class EventQueueManager(threading.Thread):
                 logger.warning(
                     f"DevCycle: Error publishing events to DevCycle Events API service: {str(e)}"
                 )
-                self._local_bucketing.on_event_payload_failure(payload.payloadId, True)
+                # Retrying an invalid or oversized batch as-is will fail again.
+                retryable = e.status_code not in (400, 413)
+                self._local_bucketing.on_event_payload_failure(
+                    payload.payloadId, retryable
+                )
 
     def is_event_logging_disabled(self, event_type: str) -> bool:
         if event_type in [
