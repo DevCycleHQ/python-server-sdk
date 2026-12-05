@@ -123,12 +123,14 @@ class EnvironmentConfigManager(threading.Thread):
 
             trigger_on_client_initialized = self._config is None
 
+            json_config = json.dumps(new_config)
+            self._local_bucketing.store_config(json_config)
+
+            # Only cache the config and its etag once local bucketing accepted
+            # it, so a rejected config is fetched again on the next poll.
             self._config = new_config
             self._config_etag = new_etag
             self._config_lastmodified = new_lastmodified
-
-            json_config = json.dumps(self._config)
-            self._local_bucketing.store_config(json_config)
             if not self._options.disable_realtime_updates:
                 if (
                     self._sse_manager is None

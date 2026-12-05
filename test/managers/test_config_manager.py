@@ -162,6 +162,43 @@ class EnvironmentConfigManagerTest(unittest.TestCase):
         self.assertDictEqual(config_manager._config, self.test_config_json)
         self.test_local_bucketing.store_config.assert_not_called()
 
+    @patch("devcycle_python_sdk.api.config_client.ConfigAPIClient.get_config")
+    def test_get_config_store_failure_keeps_previous_etag(self, mock_get_config):
+        mock_get_config.return_value = (
+            self.test_config_json,
+            self.test_etag,
+            self.test_lastmodified,
+        )
+
+        config_manager = EnvironmentConfigManager(
+            self.sdk_key, self.test_options, self.test_local_bucketing
+        )
+
+        time.sleep(0.1)
+        # stop the polling
+        config_manager.close()
+
+        new_etag = str(uuid.uuid4())
+        new_config = {"project": {"_id": "rejected"}}
+        mock_get_config.return_value = (new_config, new_etag, self.test_lastmodified)
+        self.test_local_bucketing.store_config.side_effect = Exception(
+            "Object not found for key: project"
+        )
+
+        with self.assertRaises(Exception):
+            config_manager._get_config()
+
+        # the rejected config must not be cached, so the next fetch retries it
+        self.assertEqual(config_manager._config_etag, self.test_etag)
+        self.assertDictEqual(config_manager._config, self.test_config_json)
+
+        self.test_local_bucketing.store_config.side_effect = None
+        mock_get_config.reset_mock()
+        config_manager._get_config()
+        mock_get_config.assert_called_once_with(
+            config_etag=self.test_etag, last_modified=self.test_lastmodified
+        )
+
 
 class SSEReconnectionBackoffTest(unittest.TestCase):
     """Tests for SSE exponential backoff reconnection behavior"""
