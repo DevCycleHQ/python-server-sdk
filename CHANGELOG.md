@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.14.2](https://github.com/DevCycleHQ/python-server-sdk/compare/v3.14.1...v3.14.2) (2026-12-08)
+
+
+### Bug Fixes
+
+* accept None values in OpenFeature object default values ([#131](https://github.com/DevCycleHQ/python-server-sdk/issues/131)) ([faf7fda](https://github.com/DevCycleHQ/python-server-sdk/commit/faf7fdab7618787de00980604870b2643d5c787e))
+
 ## [3.14.1](https://github.com/DevCycleHQ/python-server-sdk/compare/v3.14.0...v3.14.1) (2026-11-16)
 
 
