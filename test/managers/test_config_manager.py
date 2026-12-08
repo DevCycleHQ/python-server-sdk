@@ -163,7 +163,9 @@ class EnvironmentConfigManagerTest(unittest.TestCase):
         self.test_local_bucketing.store_config.assert_not_called()
 
     @patch("devcycle_python_sdk.api.config_client.ConfigAPIClient.get_config")
-    def test_get_config_store_failure_keeps_previous_etag(self, mock_get_config):
+    def test_get_config_store_failure_caches_etag_and_keeps_previous_config(
+        self, mock_get_config
+    ):
         mock_get_config.return_value = (
             self.test_config_json,
             self.test_etag,
@@ -178,9 +180,10 @@ class EnvironmentConfigManagerTest(unittest.TestCase):
         # stop the polling
         config_manager.close()
 
-        new_etag = str(uuid.uuid4())
-        new_config = {"project": {"_id": "rejected"}}
-        mock_get_config.return_value = (new_config, new_etag, self.test_lastmodified)
+        bad_etag = str(uuid.uuid4())
+        bad_lastmodified = "Tue, 08 Dec 2026 19:00:00 GMT"
+        bad_config = {"project": {"_id": "rejected"}}
+        mock_get_config.return_value = (bad_config, bad_etag, bad_lastmodified)
         self.test_local_bucketing.store_config.side_effect = Exception(
             "Object not found for key: project"
         )
@@ -188,16 +191,31 @@ class EnvironmentConfigManagerTest(unittest.TestCase):
         with self.assertRaises(Exception):
             config_manager._get_config()
 
-        # the rejected config must not be cached, so the next fetch retries it
-        self.assertEqual(config_manager._config_etag, self.test_etag)
+        # etag/last-modified are cached to avoid a retry loop, while _config stays valid
+        self.assertEqual(config_manager._config_etag, bad_etag)
+        self.assertEqual(config_manager._config_lastmodified, bad_lastmodified)
         self.assertDictEqual(config_manager._config, self.test_config_json)
 
-        self.test_local_bucketing.store_config.side_effect = None
+        # next poll sends the rejected etag and receives 304 without retrying store_config
+        self.test_local_bucketing.store_config.reset_mock()
         mock_get_config.reset_mock()
+        mock_get_config.return_value = (None, bad_etag, bad_lastmodified)
         config_manager._get_config()
         mock_get_config.assert_called_once_with(
-            config_etag=self.test_etag, last_modified=self.test_lastmodified
+            config_etag=bad_etag, last_modified=bad_lastmodified
         )
+        self.test_local_bucketing.store_config.assert_not_called()
+
+        # a subsequent newer valid config still updates cleanly
+        newer_etag = str(uuid.uuid4())
+        newer_lastmodified = "Tue, 08 Dec 2026 19:05:00 GMT"
+        newer_config = {"project": {"_id": "newer"}}
+        self.test_local_bucketing.store_config.side_effect = None
+        mock_get_config.return_value = (newer_config, newer_etag, newer_lastmodified)
+        config_manager._get_config()
+        self.assertEqual(config_manager._config_etag, newer_etag)
+        self.assertEqual(config_manager._config_lastmodified, newer_lastmodified)
+        self.assertDictEqual(config_manager._config, newer_config)
 
 
 class SSEReconnectionBackoffTest(unittest.TestCase):
