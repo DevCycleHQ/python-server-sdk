@@ -219,6 +219,19 @@ class DevCycleProviderTest(unittest.TestCase):
                 key, {"nestedMap": {"someProp": "some value"}}, context
             )
 
+    def test_resolve_object_details_default_value_with_none(self):
+        key = "test-flag"
+        default_value = {"some": None}
+        self.client.variable.return_value = Variable.create_default_variable(
+            key, default_value
+        )
+
+        context = EvaluationContext(targeting_key="user-1234")
+        details = self.provider.resolve_object_details(key, default_value, context)
+
+        self.assertDictEqual(details.value, default_value)
+        self.client.variable.assert_called_once()
+
     def test_resolve_object_details(self):
         key = "test-flag"
         variable_value = {"some": "value"}
